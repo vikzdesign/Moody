@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 struct TeleprompterView: View {
     @ObservedObject private var scriptStore: ScriptStore
@@ -32,35 +32,33 @@ struct TeleprompterView: View {
 
             VStack(spacing: 0) {
                 Spacer(minLength: controller.isPresentationMode ? 4 : 32)
-
                 teleprompterText
-
                 Spacer(minLength: 4)
             }
             .padding(.horizontal, 16)
             .overlay(
                 ScrollWheelView { delta in
                     offset -= delta
-                    offset = min(max(offset, 0), maxOffset)
+                    clampOffset()
                     scriptStore.updateScrollOffset(offset)
                 }
             )
 
             if !controller.isPresentationMode {
-                overlayControls
-                resizeGrip
+                TeleprompterControlsBar(
+                    controller: controller,
+                    preferences: preferences,
+                    voiceMonitor: voiceMonitor
+                )
+                TeleprompterResizeGrip()
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onHover { hovering in
-            isHovering = hovering
-        }
-        .onReceive(timer) { _ in
-            tick()
-        }
+        .onHover { isHovering = $0 }
+        .onReceive(timer) { _ in tick() }
         .onAppear {
             offset = CGFloat(scriptStore.currentScript.lastScrollOffset)
-            refreshText() // Clamp offset to valid bounds
+            refreshText()
             lastTick = CACurrentMediaTime()
         }
         .onChange(of: controller.rewindCounter) { _ in
@@ -68,16 +66,12 @@ struct TeleprompterView: View {
             scriptStore.updateScrollOffset(0)
             lastTick = CACurrentMediaTime()
         }
-        .onChange(of: preferences.fontSize) { _ in
-            cachedTextHeight = computeTextHeight()
-        }
-        .onChange(of: preferences.lineHeight) { _ in
-            cachedTextHeight = computeTextHeight()
-        }
-        .onChange(of: controller.contentWidth) { _ in
-            cachedTextHeight = computeTextHeight()
-        }
+        .onChange(of: preferences.fontSize) { _ in recalculateTextHeight() }
+        .onChange(of: preferences.lineHeight) { _ in recalculateTextHeight() }
+        .onChange(of: controller.contentWidth) { _ in recalculateTextHeight() }
     }
+
+    // MARK: - Sub-views
 
     private var background: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -86,11 +80,16 @@ struct TeleprompterView: View {
             .shadow(color: Color.black.opacity(0.18 * preferences.windowOpacity), radius: 12, x: 0, y: 10)
     }
 
+    private var displayText: String {
+        let script = scriptStore.currentScript.text
+        return script.isEmpty ? "Paste or open your script to begin." : script
+    }
+
     private var teleprompterText: some View {
         GeometryReader { geo in
             let totalHeight = geo.size.height
 
-            Text(scriptStore.currentScript.text.isEmpty ? "Paste or open your script to begin." : scriptStore.currentScript.text)
+            Text(displayText)
                 .font(.system(size: preferences.fontSize, weight: .regular, design: .default))
                 .lineSpacing((preferences.lineHeight - 1.0) * preferences.fontSize)
                 .kerning(0.4)
@@ -110,66 +109,11 @@ struct TeleprompterView: View {
         .clipped()
         .onPreferenceChange(ViewHeightKey.self) { newHeight in
             if lastKnownHeight > 0 {
-                let delta = newHeight - lastKnownHeight
-                offset -= delta * 0.25
-                offset = min(max(offset, 0), maxOffset)
+                offset -= (newHeight - lastKnownHeight) * 0.25
+                clampOffset()
             }
             lastKnownHeight = newHeight
         }
-    }
-
-    private var overlayControls: some View {
-        VStack {
-            HStack {
-                Button {
-                    controller.togglePlayPause()
-                } label: {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                }
-                .buttonStyle(.borderless)
-
-                Slider(value: $preferences.scrollSpeed, in: 10...80)
-                    .frame(width: 120)
-
-                Spacer()
-
-                if controller.useVoiceControl && voiceMonitor.microphonePermissionGranted {
-                    Label(voiceMonitor.isSpeaking ? "Listening" : "Waiting",
-                          systemImage: voiceMonitor.isSpeaking ? "waveform.circle.fill" : "waveform.circle")
-                        .font(.caption2)
-                        .foregroundStyle(voiceMonitor.isSpeaking ? .green : .secondary)
-                } else {
-                    Text("Manual")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .opacity(max(preferences.windowOpacity, 0.6))
-                    .padding(.horizontal, -4)
-                    .padding(.top, -4)
-            )
-
-            Spacer()
-        }
-    }
-
-    private var resizeGrip: some View {
-        VStack {
-            Spacer()
-            HStack {
-                Spacer()
-                Image(systemName: "arrow.down.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary.opacity(0.4))
-                    .padding(5)
-            }
-        }
-        .allowsHitTesting(false)
     }
 
     // MARK: - Playback
@@ -179,23 +123,14 @@ struct TeleprompterView: View {
         let dt = now - lastTick
         lastTick = now
 
-        let shouldScroll: Bool
-        if controller.isPlaying {
-            if controller.useVoiceControl, voiceMonitor.microphonePermissionGranted {
-                shouldScroll = voiceMonitor.isSpeaking
-            } else {
-                shouldScroll = !isHovering
-            }
-        } else {
-            shouldScroll = false
-        }
+        let voiceControlActive = controller.useVoiceControl && voiceMonitor.microphonePermissionGranted
+        let shouldScroll = controller.isPlaying
+            && (voiceControlActive ? voiceMonitor.isSpeaking : !isHovering)
 
         guard shouldScroll else { return }
 
-        let distance = CGFloat(preferences.scrollSpeed) * CGFloat(dt)
-        offset += distance
+        offset += CGFloat(preferences.scrollSpeed) * CGFloat(dt)
         offset = min(offset, maxOffset)
-
         scriptStore.updateScrollOffset(offset)
     }
 
@@ -203,88 +138,22 @@ struct TeleprompterView: View {
         max(0, cachedTextHeight - lastKnownHeight * 0.75)
     }
 
-    func refreshText() {
-        cachedTextHeight = computeTextHeight()
+    private func clampOffset() {
         offset = min(max(offset, 0), maxOffset)
     }
 
-    private func computeTextHeight() -> CGFloat {
-        let text = scriptStore.currentScript.text
-        guard !text.isEmpty else { return 0 }
+    func refreshText() {
+        recalculateTextHeight()
+        clampOffset()
+    }
 
-        let font = NSFont.systemFont(ofSize: preferences.fontSize, weight: .regular)
-        let lineSpacing = (preferences.lineHeight - 1.0) * preferences.fontSize
-        let paragraphStyle = NSMutableParagraphStyle()
-        paragraphStyle.lineSpacing = lineSpacing
-        paragraphStyle.alignment = .center
-
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: font,
-            .paragraphStyle: paragraphStyle,
-            .kern: 0.4
-        ]
-
-        let attributed = NSAttributedString(string: text, attributes: attributes)
-        let boundingRect = attributed.boundingRect(
-            with: NSSize(width: controller.contentWidth, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading]
+    private func recalculateTextHeight() {
+        cachedTextHeight = computeTextHeight(
+            text: scriptStore.currentScript.text,
+            fontSize: preferences.fontSize,
+            lineHeight: preferences.lineHeight,
+            contentWidth: controller.contentWidth
         )
-        return ceil(boundingRect.height)
-    }
-}
-
-// MARK: - Scroll Wheel
-
-private struct ScrollWheelView: NSViewRepresentable {
-    var onScroll: (CGFloat) -> Void
-
-    func makeNSView(context: Context) -> ScrollWheelNSView {
-        let view = ScrollWheelNSView()
-        view.onScroll = onScroll
-        return view
-    }
-
-    func updateNSView(_ nsView: ScrollWheelNSView, context: Context) {
-        nsView.onScroll = onScroll
-    }
-}
-
-private final class ScrollWheelNSView: NSView {
-    var onScroll: ((CGFloat) -> Void)?
-    private var monitor: Any?
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        return nil // Pass through all mouse clicks/drags to views below
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        if window != nil && monitor == nil {
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                guard let self = self,
-                      let window = self.window,
-                      event.window === window else { return event }
-                let delta = event.scrollingDeltaY
-                let adjusted = event.hasPreciseScrollingDeltas ? delta : delta * 10
-                self.onScroll?(adjusted)
-                return event
-            }
-        } else if window == nil {
-            removeMonitor()
-        }
-    }
-
-    private func removeMonitor() {
-        if let monitor = monitor {
-            NSEvent.removeMonitor(monitor)
-            self.monitor = nil
-        }
-    }
-
-    deinit {
-        if let monitor = monitor {
-            NSEvent.removeMonitor(monitor)
-        }
     }
 }
 
@@ -296,4 +165,3 @@ private struct ViewHeightKey: PreferenceKey {
         value = nextValue()
     }
 }
-

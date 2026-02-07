@@ -20,6 +20,13 @@
 		A1000011 /* TeleprompterWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000011 /* TeleprompterWindowController.swift */; };
 		A1000012 /* VoiceActivityMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000012 /* VoiceActivityMonitor.swift */; };
 		A1000013 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2000013 /* Assets.xcassets */; };
+		A67D7A8A2F377FD00083A369 /* WindowGestureHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A892F377FD00083A369 /* WindowGestureHandler.swift */; };
+		A67D7A8B2F377FD00083A369 /* EventMonitors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A832F377FD00083A369 /* EventMonitors.swift */; };
+		A67D7A8C2F377FD00083A369 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A862F377FD00083A369 /* SidebarView.swift */; };
+		A67D7A8D2F377FD00083A369 /* TeleprompterOverlayViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A872F377FD00083A369 /* TeleprompterOverlayViews.swift */; };
+		A67D7A8E2F377FD00083A369 /* ScriptPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A842F377FD00083A369 /* ScriptPersistence.swift */; };
+		A67D7A8F2F377FD00083A369 /* TextHeightCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A882F377FD00083A369 /* TextHeightCalculator.swift */; };
+		A67D7A902F377FD00083A369 /* ScrollWheelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A67D7A852F377FD00083A369 /* ScrollWheelView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -37,6 +44,13 @@
 		A2000011 /* TeleprompterWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterWindowController.swift; sourceTree = "<group>"; };
 		A2000012 /* VoiceActivityMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceActivityMonitor.swift; sourceTree = "<group>"; };
 		A2000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A67D7A832F377FD00083A369 /* EventMonitors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventMonitors.swift; sourceTree = "<group>"; };
+		A67D7A842F377FD00083A369 /* ScriptPersistence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptPersistence.swift; sourceTree = "<group>"; };
+		A67D7A852F377FD00083A369 /* ScrollWheelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollWheelView.swift; sourceTree = "<group>"; };
+		A67D7A862F377FD00083A369 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		A67D7A872F377FD00083A369 /* TeleprompterOverlayViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeleprompterOverlayViews.swift; sourceTree = "<group>"; };
+		A67D7A882F377FD00083A369 /* TextHeightCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextHeightCalculator.swift; sourceTree = "<group>"; };
+		A67D7A892F377FD00083A369 /* WindowGestureHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowGestureHandler.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -53,14 +67,21 @@
 		A4000000 = {
 			isa = PBXGroup;
 			children = (
-				A4000001 /* MoodyApp */,
+				A4000001 /* Sources/MoodyApp */,
 				A4000002 /* Products */,
 			);
 			sourceTree = "<group>";
 		};
-		A4000001 /* MoodyApp */ = {
+		A4000001 /* Sources/MoodyApp */ = {
 			isa = PBXGroup;
 			children = (
+				A67D7A832F377FD00083A369 /* EventMonitors.swift */,
+				A67D7A842F377FD00083A369 /* ScriptPersistence.swift */,
+				A67D7A852F377FD00083A369 /* ScrollWheelView.swift */,
+				A67D7A862F377FD00083A369 /* SidebarView.swift */,
+				A67D7A872F377FD00083A369 /* TeleprompterOverlayViews.swift */,
+				A67D7A882F377FD00083A369 /* TextHeightCalculator.swift */,
+				A67D7A892F377FD00083A369 /* WindowGestureHandler.swift */,
 				A2000001 /* MoodyApp.swift */,
 				A2000002 /* AppDelegate.swift */,
 				A2000003 /* ContentView.swift */,
@@ -75,7 +96,7 @@
 				A2000012 /* VoiceActivityMonitor.swift */,
 				A2000013 /* Assets.xcassets */,
 			);
-			path = "Sources/MoodyApp";
+			path = Sources/MoodyApp;
 			sourceTree = "<group>";
 		};
 		A4000002 /* Products */ = {
@@ -151,6 +172,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A1000001 /* MoodyApp.swift in Sources */,
+				A67D7A8A2F377FD00083A369 /* WindowGestureHandler.swift in Sources */,
+				A67D7A8B2F377FD00083A369 /* EventMonitors.swift in Sources */,
+				A67D7A8C2F377FD00083A369 /* SidebarView.swift in Sources */,
+				A67D7A8D2F377FD00083A369 /* TeleprompterOverlayViews.swift in Sources */,
+				A67D7A8E2F377FD00083A369 /* ScriptPersistence.swift in Sources */,
+				A67D7A8F2F377FD00083A369 /* TextHeightCalculator.swift in Sources */,
+				A67D7A902F377FD00083A369 /* ScrollWheelView.swift in Sources */,
 				A1000002 /* AppDelegate.swift in Sources */,
 				A1000003 /* ContentView.swift in Sources */,
 				A1000004 /* ScriptEditorView.swift in Sources */,
@@ -294,7 +322,7 @@
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "Sources/MoodyApp/Info.plist";
+				INFOPLIST_FILE = Sources/MoodyApp/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -320,7 +348,7 @@
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = "Sources/MoodyApp/Info.plist";
+				INFOPLIST_FILE = Sources/MoodyApp/Info.plist;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

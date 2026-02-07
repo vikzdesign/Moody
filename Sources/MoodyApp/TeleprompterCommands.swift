@@ -5,31 +5,23 @@ struct TeleprompterCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Teleprompter") {
-            Button {
+            Button("Toggle Teleprompter") {
                 teleprompterController.toggleVisibility()
-            } label: {
-                Text("Toggle Teleprompter")
             }
             .keyboardShortcut("`", modifiers: [.command, .shift])
 
-            Button {
+            Button("Start / Stop Scrolling") {
                 teleprompterController.togglePlayPause()
-            } label: {
-                Text("Start / Stop Scrolling")
             }
             .keyboardShortcut(.space, modifiers: [.command])
 
-            Button {
+            Button("Rewind Script") {
                 teleprompterController.rewindScript()
-            } label: {
-                Text("Rewind Script")
             }
             .keyboardShortcut("r", modifiers: [.command, .option])
 
-            Button {
+            Button("Reset Window Position") {
                 teleprompterController.resetToDefaultPosition()
-            } label: {
-                Text("Reset Window Position")
             }
             .keyboardShortcut("0", modifiers: [.command, .option])
         }

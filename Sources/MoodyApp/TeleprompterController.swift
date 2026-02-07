@@ -1,11 +1,10 @@
 import Foundation
-import AppKit
 
 @MainActor
 final class TeleprompterController: ObservableObject {
     @Published var isTeleprompterVisible: Bool = true
     @Published var isPlaying: Bool = false
-    @Published var useVoiceControl: Bool = true
+    @Published var useVoiceControl: Bool = false
     @Published var isPresentationMode: Bool = false
     @Published var contentWidth: CGFloat = 420
     @Published var rewindCounter: Int = 0
@@ -60,7 +59,6 @@ final class TeleprompterController: ObservableObject {
         contentWidth = CGFloat(preferences.textWidth)
         windowController?.showWindow(nil)
         windowController?.positionNearNotchOrTopCenter()
-        windowController?.updatePresentationMode(isPresentationMode)
     }
 
     func resetToDefaultPosition() {
@@ -71,15 +69,10 @@ final class TeleprompterController: ObservableObject {
 
     func togglePlayPause() {
         isPlaying.toggle()
-        windowController?.updatePlaybackState(isPlaying: isPlaying, useVoiceControl: useVoiceControl)
     }
 
     func rewindScript() {
         rewindCounter += 1
-    }
-
-    func refreshScript() {
-        windowController?.refreshScript()
     }
 
 }
