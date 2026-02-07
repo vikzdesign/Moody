@@ -51,7 +51,7 @@ struct SettingsView: View {
                 HStack {
                     Text("Baseline speed")
                     Spacer()
-                    Slider(value: $preferences.scrollSpeed, in: 10...160)
+                    Slider(value: $preferences.scrollSpeed, in: 10...80)
                     Text("\(Int(preferences.scrollSpeed)) px/s")
                         .frame(width: 80, alignment: .trailing)
                 }

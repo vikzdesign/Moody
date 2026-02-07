@@ -3,10 +3,12 @@ import AppKit
 
 @MainActor
 final class TeleprompterController: ObservableObject {
-    @Published var isTeleprompterVisible: Bool = false
+    @Published var isTeleprompterVisible: Bool = true
     @Published var isPlaying: Bool = false
     @Published var useVoiceControl: Bool = true
     @Published var isPresentationMode: Bool = false
+    @Published var contentWidth: CGFloat = 420
+    @Published var rewindCounter: Int = 0
 
     private var windowController: TeleprompterWindowController?
 
@@ -55,6 +57,7 @@ final class TeleprompterController: ObservableObject {
                 controller: self
             )
         }
+        contentWidth = CGFloat(preferences.textWidth)
         windowController?.showWindow(nil)
         windowController?.positionNearNotchOrTopCenter()
         windowController?.updatePresentationMode(isPresentationMode)
@@ -71,12 +74,13 @@ final class TeleprompterController: ObservableObject {
         windowController?.updatePlaybackState(isPlaying: isPlaying, useVoiceControl: useVoiceControl)
     }
 
+    func rewindScript() {
+        rewindCounter += 1
+    }
+
     func refreshScript() {
         windowController?.refreshScript()
     }
 
-    func updateScrollAnchor(for selection: NSRange) {
-        windowController?.updateScrollAnchor(for: selection)
-    }
 }
 

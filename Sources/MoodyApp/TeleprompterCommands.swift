@@ -20,6 +20,13 @@ struct TeleprompterCommands: Commands {
             .keyboardShortcut(.space, modifiers: [.command])
 
             Button {
+                teleprompterController.rewindScript()
+            } label: {
+                Text("Rewind Script")
+            }
+            .keyboardShortcut("r", modifiers: [.command, .option])
+
+            Button {
                 teleprompterController.resetToDefaultPosition()
             } label: {
                 Text("Reset Window Position")
