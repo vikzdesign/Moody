@@ -1,6 +1,4 @@
 import Foundation
-import AppKit
-import UniformTypeIdentifiers
 
 struct Script: Identifiable, Equatable {
     let id: UUID
@@ -27,21 +25,15 @@ struct Script: Identifiable, Equatable {
 @MainActor
 final class ScriptStore: ObservableObject {
     @Published var currentScript: Script {
-        didSet {
-            persistState()
-        }
+        didSet { persistScript(currentScript) }
     }
 
     @Published var currentScriptSelection: NSRange {
-        didSet {
-            currentScript.lastSelectedRange = currentScriptSelection
-        }
+        didSet { currentScript.lastSelectedRange = currentScriptSelection }
     }
 
-    private let userDefaultsKey = "Moody.CurrentScriptMetadata"
-
     init() {
-        if let restored = Self.loadPersistedScript() {
+        if let restored = loadPersistedScript() {
             self.currentScript = restored
             self.currentScriptSelection = restored.lastSelectedRange
         } else {
@@ -52,54 +44,25 @@ final class ScriptStore: ObservableObject {
 
     func updateScrollOffset(_ value: Double) {
         currentScript.lastScrollOffset = value
-        persistState()
+        persistScript(currentScript)
     }
 
-    func openScriptPanel() {
-        let panel = NSOpenPanel()
-        var contentTypes: [UTType] = [.plainText]
-        if let markdownType = UTType(filenameExtension: "md") {
-            contentTypes.append(markdownType)
-        }
-        panel.allowedContentTypes = contentTypes
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.title = "Open Script"
+    // MARK: - File Operations
 
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+    func openScriptPanel() {
+        showOpenScriptPanel { [weak self] url in
             self?.openScript(from: url)
         }
     }
 
     func saveScriptPanel() {
-        let panel = NSSavePanel()
-        var contentTypes: [UTType] = [.plainText]
-        if let markdownType = UTType(filenameExtension: "md") {
-            contentTypes.append(markdownType)
-        }
-        panel.allowedContentTypes = contentTypes
-        panel.canCreateDirectories = true
-        panel.title = "Save Script"
-
-        if let existingURL = currentScript.fileURL {
-            panel.directoryURL = existingURL.deletingLastPathComponent()
-            panel.nameFieldStringValue = existingURL.lastPathComponent
-        }
-
-        panel.begin { [weak self] response in
-            guard response == .OK, let url = panel.url else { return }
+        showSaveScriptPanel(currentFileURL: currentScript.fileURL) { [weak self] url in
             self?.saveScript(to: url)
         }
     }
 
-    // MARK: - File I/O
-
     private func openScript(from url: URL) {
-        guard let data = try? Data(contentsOf: url),
-              let text = String(data: data, encoding: .utf8) else {
-            return
-        }
+        guard let text = readScriptFile(from: url) else { return }
 
         let newScript = Script(
             text: text,
@@ -112,54 +75,9 @@ final class ScriptStore: ObservableObject {
     }
 
     private func saveScript(to url: URL) {
-        do {
-            try currentScript.text.data(using: .utf8)?.write(to: url)
+        if writeScriptFile(currentScript.text, to: url) {
             currentScript.fileURL = url
-            persistState()
-        } catch {
-            // For now, fail silently to avoid disrupting presentations.
+            persistScript(currentScript)
         }
-    }
-
-    // MARK: - Persistence
-
-    private func persistState() {
-        guard let data = try? JSONEncoder().encode(PersistedScript(from: currentScript)) else {
-            return
-        }
-        UserDefaults.standard.set(data, forKey: userDefaultsKey)
-    }
-
-    private static func loadPersistedScript() -> Script? {
-        guard let data = UserDefaults.standard.data(forKey: "Moody.CurrentScriptMetadata"),
-              let persisted = try? JSONDecoder().decode(PersistedScript.self, from: data) else {
-            return nil
-        }
-
-        let script = Script(
-            id: persisted.id,
-            text: persisted.text,
-            lastScrollOffset: persisted.lastScrollOffset,
-            lastSelectedRange: NSRange(location: persisted.lastSelectedLocation, length: 0),
-            fileURL: persisted.fileURL
-        )
-        return script
     }
 }
-
-private struct PersistedScript: Codable {
-    let id: UUID
-    let text: String
-    let lastScrollOffset: Double
-    let lastSelectedLocation: Int
-    let fileURL: URL?
-
-    init(from script: Script) {
-        self.id = script.id
-        self.text = script.text
-        self.lastScrollOffset = script.lastScrollOffset
-        self.lastSelectedLocation = script.lastSelectedRange.location
-        self.fileURL = script.fileURL
-    }
-}
-

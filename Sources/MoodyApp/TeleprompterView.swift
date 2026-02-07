@@ -1,5 +1,5 @@
-import SwiftUI
 import AppKit
+import SwiftUI
 
 struct TeleprompterView: View {
     @ObservedObject private var scriptStore: ScriptStore
@@ -9,8 +9,9 @@ struct TeleprompterView: View {
 
     @State private var offset: CGFloat = 0
     @State private var lastTick: CFTimeInterval = CACurrentMediaTime()
-    @State private var anchorLocation: Int = 0
-
+    @State private var cachedTextHeight: CGFloat = 0
+    @State private var lastKnownHeight: CGFloat = 0
+    @State private var isHovering: Bool = false
     private let timer = Timer.publish(every: 1.0 / 60.0, on: .main, in: .common).autoconnect()
 
     init(
@@ -30,90 +31,88 @@ struct TeleprompterView: View {
             background
 
             VStack(spacing: 0) {
-                Spacer(minLength: 4)
-
+                Spacer(minLength: controller.isPresentationMode ? 4 : 32)
                 teleprompterText
-
                 Spacer(minLength: 4)
             }
             .padding(.horizontal, 16)
+            .overlay(
+                ScrollWheelView { delta in
+                    offset -= delta
+                    clampOffset()
+                    scriptStore.updateScrollOffset(offset)
+                }
+            )
 
             if !controller.isPresentationMode {
-                overlayControls
+                TeleprompterControlsBar(
+                    controller: controller,
+                    preferences: preferences,
+                    voiceMonitor: voiceMonitor
+                )
+                TeleprompterResizeGrip()
             }
         }
-        .onReceive(timer) { _ in
-            tick()
-        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onHover { isHovering = $0 }
+        .onReceive(timer) { _ in tick() }
         .onAppear {
             offset = CGFloat(scriptStore.currentScript.lastScrollOffset)
+            refreshText()
             lastTick = CACurrentMediaTime()
         }
+        .onChange(of: controller.rewindCounter) { _ in
+            offset = 0
+            scriptStore.updateScrollOffset(0)
+            lastTick = CACurrentMediaTime()
+        }
+        .onChange(of: preferences.fontSize) { _ in recalculateTextHeight() }
+        .onChange(of: preferences.lineHeight) { _ in recalculateTextHeight() }
+        .onChange(of: controller.contentWidth) { _ in recalculateTextHeight() }
     }
+
+    // MARK: - Sub-views
 
     private var background: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
             .fill(.ultraThinMaterial)
-            .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 10)
+            .opacity(preferences.windowOpacity)
+            .shadow(color: Color.black.opacity(0.18 * preferences.windowOpacity), radius: 12, x: 0, y: 10)
+    }
+
+    private var displayText: String {
+        let script = scriptStore.currentScript.text
+        return script.isEmpty ? "Paste or open your script to begin." : script
     }
 
     private var teleprompterText: some View {
         GeometryReader { geo in
             let totalHeight = geo.size.height
 
-            Text(scriptStore.currentScript.text.isEmpty ? "Paste or open your script to begin." : scriptStore.currentScript.text)
+            Text(displayText)
                 .font(.system(size: preferences.fontSize, weight: .regular, design: .default))
                 .lineSpacing((preferences.lineHeight - 1.0) * preferences.fontSize)
                 .kerning(0.4)
                 .multilineTextAlignment(.center)
-                .frame(width: preferences.textWidth, alignment: .center)
+                .frame(width: controller.contentWidth, alignment: .center)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(Color.primary)
+                .shadow(color: .white.opacity(1 - preferences.windowOpacity), radius: 0.3)
+                .shadow(color: .white.opacity(1 - preferences.windowOpacity), radius: 0.6)
                 .offset(y: -offset + totalHeight * 0.25)
                 .animation(nil, value: offset)
                 .onChange(of: scriptStore.currentScript.text) { _ in
                     refreshText()
-                    recenterOnAnchor()
                 }
-                .onChange(of: scriptStore.currentScriptSelection) { newSelection in
-                    updateScrollAnchor(for: newSelection)
-                }
-                .onChange(of: anchorLocation) { _ in
-                    recenterOnAnchor()
-                }
+                .preference(key: ViewHeightKey.self, value: totalHeight)
         }
-    }
-
-    private var overlayControls: some View {
-        VStack {
-            HStack {
-                Button {
-                    controller.togglePlayPause()
-                } label: {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
-                }
-                .buttonStyle(.borderless)
-
-                Slider(value: $preferences.scrollSpeed, in: 10...160)
-                    .frame(width: 120)
-
-                Spacer()
-
-                if controller.useVoiceControl && voiceMonitor.microphonePermissionGranted {
-                    Label(voiceMonitor.isSpeaking ? "Listening" : "Waiting",
-                          systemImage: voiceMonitor.isSpeaking ? "waveform.circle.fill" : "waveform.circle")
-                        .font(.caption2)
-                        .foregroundStyle(voiceMonitor.isSpeaking ? .green : .secondary)
-                } else {
-                    Text("Manual")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
+        .clipped()
+        .onPreferenceChange(ViewHeightKey.self) { newHeight in
+            if lastKnownHeight > 0 {
+                offset -= (newHeight - lastKnownHeight) * 0.25
+                clampOffset()
             }
-            .padding(.horizontal, 12)
-            .padding(.top, 6)
-
-            Spacer()
+            lastKnownHeight = newHeight
         }
     }
 
@@ -124,46 +123,45 @@ struct TeleprompterView: View {
         let dt = now - lastTick
         lastTick = now
 
-        let shouldScroll: Bool
-        if controller.isPlaying {
-            if controller.useVoiceControl, voiceMonitor.microphonePermissionGranted {
-                shouldScroll = voiceMonitor.isSpeaking
-            } else {
-                shouldScroll = true
-            }
-        } else {
-            shouldScroll = false
-        }
+        let voiceControlActive = controller.useVoiceControl && voiceMonitor.microphonePermissionGranted
+        let shouldScroll = controller.isPlaying
+            && (voiceControlActive ? voiceMonitor.isSpeaking : !isHovering)
 
         guard shouldScroll else { return }
 
-        let distance = CGFloat(preferences.scrollSpeed) * CGFloat(dt)
-        offset += distance
-
+        offset += CGFloat(preferences.scrollSpeed) * CGFloat(dt)
+        offset = min(offset, maxOffset)
         scriptStore.updateScrollOffset(offset)
+    }
+
+    private var maxOffset: CGFloat {
+        max(0, cachedTextHeight - lastKnownHeight * 0.75)
+    }
+
+    private func clampOffset() {
+        offset = min(max(offset, 0), maxOffset)
     }
 
     func refreshText() {
-        // Called when the script text changes; keep current offset but ensure within bounds.
-        offset = min(max(offset, 0), maxOffsetEstimate())
+        recalculateTextHeight()
+        clampOffset()
     }
 
-    func updateScrollAnchor(for selection: NSRange) {
-        anchorLocation = selection.location
-    }
-
-    private func recenterOnAnchor() {
-        // Heuristic: assume a constant vertical advance per character for centering.
-        let averageLineHeight = preferences.fontSize * preferences.lineHeight
-        let approximateLines = CGFloat(anchorLocation) / 40.0
-        let target = approximateLines * averageLineHeight
-        offset = target
-        scriptStore.updateScrollOffset(offset)
-    }
-
-    private func maxOffsetEstimate() -> CGFloat {
-        // Conservative: do not clamp aggressively to avoid jumps.
-        CGFloat(scriptStore.currentScript.text.count) * preferences.fontSize * 0.04
+    private func recalculateTextHeight() {
+        cachedTextHeight = computeTextHeight(
+            text: scriptStore.currentScript.text,
+            fontSize: preferences.fontSize,
+            lineHeight: preferences.lineHeight,
+            contentWidth: controller.contentWidth
+        )
     }
 }
 
+// MARK: - PreferenceKey
+
+private struct ViewHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
+    }
+}
